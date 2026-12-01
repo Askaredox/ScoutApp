@@ -7,8 +7,10 @@ import DataTable from '@/app/_components/Table';
 import Image from 'next/image';
 
 import { Metadata, User } from '@/lib/interfaces';
-import { request } from '@/lib/request-utils';
+import { isForbiddenError, request } from '@/lib/request-utils';
+import { FORBIDDEN_MESSAGE } from '@/lib/utils';
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 
 
 export default function Scouts() {
@@ -18,6 +20,12 @@ export default function Scouts() {
 
     const [ready, setReady] = useState<boolean>(false);
 
+    function handleLoadError(err: unknown) {
+        if (!isForbiddenError(err)) throw err;
+        toast.error(FORBIDDEN_MESSAGE);
+        setReady(true);
+    }
+
     function update_users(page: number = 1, per_page: number = 10) {
         setReady(false);
         request('GET', '/user?page=' + page + '&per_page=' + per_page, "application/json")
@@ -26,6 +34,7 @@ export default function Scouts() {
                 setFilteredUser(user_data_res.data);
                 setReady(true);
             })
+            .catch(handleLoadError);
     }
 
 
@@ -45,6 +54,7 @@ export default function Scouts() {
                 setFilteredUser(user_data_res.data);
                 setReady(true);
             })
+            .catch(handleLoadError);
     }
 
     function get_avatar(user: User) {

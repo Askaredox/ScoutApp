@@ -10,9 +10,14 @@ import DataTable from "@/app/_components/Table";
 import Image from "next/image";
 
 import { Event, Event_response, Metadata } from "@/lib/interfaces";
-import { request } from "@/lib/request-utils";
-import { formatDateToYYYYMMDD, upload_presigned_url } from "@/lib/utils";
+import { isForbiddenError, request } from "@/lib/request-utils";
+import {
+  FORBIDDEN_MESSAGE,
+  formatDateToYYYYMMDD,
+  upload_presigned_url,
+} from "@/lib/utils";
 import { useRef, useState } from "react";
+import toast from "react-hot-toast";
 
 export default function Eventos() {
   const [event_data, setEvent_data] = useState<Metadata<Event> | null>(null);
@@ -189,7 +194,10 @@ export default function Eventos() {
         resetEventPortraitRef();
         resetEventInformationRef();
       })
-      .catch((err) => console.error(err));
+      .catch((err) => {
+        if (isForbiddenError(err)) toast.error(FORBIDDEN_MESSAGE);
+        else console.error(err);
+      });
     //.finally(() => setNewFileSpinner(false));
   }
   async function updateEvent(e: React.FormEvent<HTMLFormElement>) {
@@ -230,7 +238,10 @@ export default function Eventos() {
         update_event();
         setUpdateEventModal(false);
       })
-      .catch((err) => console.error(err));
+      .catch((err) => {
+        if (isForbiddenError(err)) toast.error(FORBIDDEN_MESSAGE);
+        else console.error(err);
+      });
   }
 
   function deleteEvent(
@@ -238,12 +249,15 @@ export default function Eventos() {
   ) {
     e.preventDefault();
     const event_id = deleteEventId.split("#")[1];
-    request("DELETE", "/event?id_event=" + event_id, "application/json").then(
-      () => {
+    request("DELETE", "/event?id_event=" + event_id, "application/json")
+      .then(() => {
         update_event();
         setDeleteEventModal(false);
-      },
-    );
+      })
+      .catch((err) => {
+        if (!isForbiddenError(err)) throw err;
+        toast.error(FORBIDDEN_MESSAGE);
+      });
   }
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {

@@ -10,8 +10,8 @@ import TableCrumbs from "@/app/_components/TableCrumbs";
 import Image from "next/image";
 
 import { File_data, Folder_data } from "@/lib/interfaces";
-import { request } from "@/lib/request-utils";
-import { upload_presigned_url } from "@/lib/utils";
+import { isForbiddenError, request } from "@/lib/request-utils";
+import { FORBIDDEN_MESSAGE, upload_presigned_url } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
@@ -197,11 +197,16 @@ export default function AdminBiblioteca() {
         can_download: newFolderCanDownload,
         can_view: newFolderCanView,
       }),
-    ).then(() => {
-      update_folders();
-      setNewFolderModal(false);
-      setNewFolderName("");
-    });
+    )
+      .then(() => {
+        update_folders();
+        setNewFolderModal(false);
+        setNewFolderName("");
+      })
+      .catch((err) => {
+        if (!isForbiddenError(err)) throw err;
+        toast.error(FORBIDDEN_MESSAGE);
+      });
   }
 
   async function uploadNewFile(file: File, payload: NewFilePayload) {
@@ -216,11 +221,14 @@ export default function AdminBiblioteca() {
       await upload_presigned_url(file, folder_data.file_data.url);
       toast.success("Archivo subido correctamente", { id: toastId });
       update_folders();
-    } catch {
+    } catch (err) {
       console.log("Upload failed:", { path: "/file" });
-      toast.error("No se pudo subir el archivo. Inténtalo de nuevo.", {
-        id: toastId,
-      });
+      toast.error(
+        isForbiddenError(err)
+          ? FORBIDDEN_MESSAGE
+          : "No se pudo subir el archivo. Inténtalo de nuevo.",
+        { id: toastId },
+      );
     }
   }
 
@@ -273,7 +281,13 @@ export default function AdminBiblioteca() {
         update_folders();
         setDeleteFolderModal(false);
       })
-      .catch(() => toast.error("No se pudo eliminar el folder. Inténtalo de nuevo."));
+      .catch((err) =>
+        toast.error(
+          isForbiddenError(err)
+            ? FORBIDDEN_MESSAGE
+            : "No se pudo eliminar el folder. Inténtalo de nuevo.",
+        ),
+      );
   }
 
   function delete_file(id: string) {
@@ -297,7 +311,13 @@ export default function AdminBiblioteca() {
         update_folders();
         setDeleteFileModal(false);
       })
-      .catch(() => toast.error("No se pudo eliminar el documento. Inténtalo de nuevo."));
+      .catch((err) =>
+        toast.error(
+          isForbiddenError(err)
+            ? FORBIDDEN_MESSAGE
+            : "No se pudo eliminar el documento. Inténtalo de nuevo.",
+        ),
+      );
   }
 
   function onFileDrag(event: React.DragEvent<HTMLInputElement>) {
