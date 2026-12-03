@@ -8,6 +8,8 @@ export const COGNITO_CLIENT_ID = process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID;
 export const COGNITO_REDIRECT_URI = process.env.NEXT_PUBLIC_COGNITO_REDIRECT_URI;
 export const COGNITO_RESPONSE_TYPE = process.env.NEXT_PUBLIC_COGNITO_RESPONSE_TYPE;
 
+export const FORBIDDEN_MESSAGE = 'No tienes permisos para realizar esta acción.';
+
 
 export async function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));

@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosRequestConfig, Method } from "axios";
+import { ApiError } from "@/lib/interfaces";
 
 export const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -10,6 +11,11 @@ type RequestBody =
 
 let isRefreshing = false;
 let refreshPromise: Promise<boolean> | null = null;
+
+export const isForbiddenError = (error: unknown): boolean =>
+  axios.isAxiosError<ApiError>(error) &&
+  error.response?.status === 403 &&
+  error.response.data?.error === "forbidden";
 
 export const request = async (
   method: Method,
@@ -35,6 +41,11 @@ export const request = async (
       hasResponse: Boolean(axiosError.response),
       responseData: axiosError.response?.data,
     });
+
+    // A role 403 is not an expired session: refreshing or logging out would not help.
+    if (isForbiddenError(error)) {
+      throw error;
+    }
 
     const shouldRefresh = auth && (status === 401 || status === 403);
 

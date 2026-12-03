@@ -95,3 +95,7 @@ export interface Donation {
     general: Donation_general[];
     donations: Donation_donations[];
 }
+
+export interface ApiError {
+    error: string;
+}
