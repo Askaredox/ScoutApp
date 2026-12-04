@@ -99,3 +99,73 @@ export interface Donation {
 export interface ApiError {
     error: string;
 }
+
+export const GAME_AREAS = [
+    "Corporalidad",
+    "Creatividad",
+    "Carácter",
+    "Afectividad",
+    "Sociabilidad",
+    "Espiritualidad",
+] as const;
+
+export type GameArea = (typeof GAME_AREAS)[number];
+
+// Respuesta de GET /game.
+export interface GameSummary {
+    id: string;
+    name: string;
+    areas: GameArea[];
+    duration_minutes: number;
+    excerpt: string;
+    thumbnail_url: string | null;
+    created: number;
+}
+
+// Respuesta de GET /game?id_game=<id>.
+export interface Game {
+    id: string;
+    name: string;
+    areas: GameArea[];
+    duration_minutes: number;
+    objective: string;
+    materials: string[];
+    development: string;
+    notes: string | null;
+    image_url: string;
+    thumbnail_url: string | null;
+    video_url: string | null;
+    created: number;
+    updated: number;
+}
+
+// POST presignado de S3.
+export interface GameUpload {
+    url: string;
+    fields: Record<string, string>;
+}
+
+// Respuesta de POST y PUT /game.
+export interface GameSaveResponse {
+    id: string;
+    uploads: {
+        image: GameUpload | null;
+        video: GameUpload | null;
+    };
+}
+
+// Cuerpo de POST /game; PUT añade id_game y remove_video, e image es opcional.
+// Alias y no interface: request() exige un Record<string, unknown>.
+export type GameInput = {
+    id_game?: string;
+    name: string;
+    areas: GameArea[];
+    duration_minutes: number;
+    objective: string;
+    materials: string[];
+    development: string;
+    notes?: string;
+    image?: { extension: string };
+    video?: { extension: string };
+    remove_video?: boolean;
+};

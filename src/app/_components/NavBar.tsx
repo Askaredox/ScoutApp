@@ -10,7 +10,7 @@ import React, { useEffect } from "react";
 import DonationModal from "./DonationModal";
 
 type NavBarProps = {
-  callback?: () => void;
+  callback?: (user: User) => void;
 };
 
 const NavBar: React.FC<NavBarProps> = ({
@@ -34,7 +34,7 @@ const NavBar: React.FC<NavBarProps> = ({
       if (me.name === null || me.name === undefined || me.name === "NONE") {
         setShowUserModal(true);
       }
-      callback();
+      callback(me);
     }
   }
   useEffect(() => {
@@ -328,6 +328,29 @@ const NavBar: React.FC<NavBarProps> = ({
 
                 <span className="ms-3">Biblioteca Virtual</span>
               </a>
+            </li>
+            <li>
+              <Link
+                href="/juegos"
+                className="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group"
+              >
+                <svg
+                  className="h-8 w-8 text-gray-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M6 12h4m-2-2v4m7-1h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.9 9A2 2 0 0 0 3.79 20H4a2 2 0 0 0 1.6-.8L7 17.33a1 1 0 0 1 .8-.4h8.4a1 1 0 0 1 .8.4l1.4 1.87a2 2 0 0 0 1.6.8h.21a2 2 0 0 0 1.99-2.2l-.9-9A4 4 0 0 0 17.32 5Z"
+                  />
+                </svg>
+
+                <span className="ms-3">Juegos</span>
+              </Link>
             </li>
             {user?.groups == "Admin" && (
               <li>
