@@ -111,22 +111,37 @@ export const GAME_AREAS = [
 
 export type GameArea = (typeof GAME_AREAS)[number];
 
+// `value` viaja en la API; `label` es lo que se muestra.
+export const GAME_SECTIONS = [
+    { value: "Cubil", label: "Cachorros" },
+    { value: "Manada", label: "Manada" },
+    { value: "Unidad", label: "Unidad" },
+    { value: "Caminantes", label: "Caminantes" },
+    { value: "Clan", label: "Clan" },
+] as const;
+
+export type GameSection = (typeof GAME_SECTIONS)[number]["value"];
+
 // Respuesta de GET /game.
 export interface GameSummary {
     id: string;
+    slug: string;
     name: string;
     areas: GameArea[];
+    sections: GameSection[];
     duration_minutes: number;
     excerpt: string;
     thumbnail_url: string | null;
     created: number;
 }
 
-// Respuesta de GET /game?id_game=<id>.
+// Respuesta de GET /game?slug=<slug> o ?id_game=<id>.
 export interface Game {
     id: string;
+    slug: string;
     name: string;
     areas: GameArea[];
+    sections: GameSection[];
     duration_minutes: number;
     objective: string;
     materials: string[];
@@ -148,6 +163,7 @@ export interface GameUpload {
 // Respuesta de POST y PUT /game.
 export interface GameSaveResponse {
     id: string;
+    slug: string;
     uploads: {
         image: GameUpload | null;
         video: GameUpload | null;
@@ -160,6 +176,7 @@ export type GameInput = {
     id_game?: string;
     name: string;
     areas: GameArea[];
+    sections: GameSection[];
     duration_minutes: number;
     objective: string;
     materials: string[];

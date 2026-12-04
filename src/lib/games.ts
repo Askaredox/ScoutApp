@@ -1,9 +1,10 @@
-import { GAME_AREAS } from "@/lib/interfaces";
+import { GAME_AREAS, GAME_SECTIONS } from "@/lib/interfaces";
 
 // Mismos límites que el backend (game_common.py).
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 const NAME_MAX = 100;
+const SLUG_MAX = 100;
 const OBJECTIVE_MAX = 1000;
 const DEVELOPMENT_MAX = 10000;
 const NOTES_MAX = 2000;
@@ -17,6 +18,7 @@ export const VIDEO_EXTENSIONS = ["mp4"];
 export type GameForm = {
   name: string;
   areas: string[];
+  sections: string[];
   duration_minutes: number;
   objective: string;
   materials: string[];
@@ -26,8 +28,11 @@ export type GameForm = {
   video: File | null;
 };
 
-// Code points, como `len` en Python: un emoji cuenta 1.
-const length = (text: string) => Array.from(text.trim()).length;
+// Misma definición que `_visible` del backend: control, formato y separadores no cuentan.
+const visible = (text: string) => text.replace(/[\p{Cc}\p{Cf}\p{Z}]/gu, "") !== "";
+
+// Code points, como `len` en Python: un emoji cuenta 1. Sin nada visible cuenta 0.
+const length = (text: string) => (visible(text) ? Array.from(text.trim()).length : 0);
 
 const textOk = (text: string, min: number, max: number) =>
   typeof text === "string" && length(text) >= min && length(text) <= max;
@@ -35,20 +40,27 @@ const textOk = (text: string, min: number, max: number) =>
 export const fileExtension = (name: string): string =>
   name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "";
 
+const choicesOk = (values: string[], allowed: readonly string[]) =>
+  values.length > 0 && new Set(values).size === values.length && values.every((v) => allowed.includes(v));
+
+const SECTION_VALUES: readonly string[] = GAME_SECTIONS.map((s) => s.value);
+
+export const sectionLabel = (value: string): string =>
+  GAME_SECTIONS.find((s) => s.value === value)?.label ?? value;
+
+export const isGameSlug = (v: unknown): v is string =>
+  typeof v === "string" && v.length <= SLUG_MAX && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v);
+
 const fileOk = (file: File, extensions: string[], maxBytes: number) =>
   extensions.includes(fileExtension(file.name)) && file.size >= 1 && file.size <= maxBytes;
 
 /** Primer campo inválido, en el mismo orden que el backend, o null si todo es válido. */
 export function validateGameForm(form: GameForm, mode: "create" | "edit"): string | null {
-  const { areas, materials, duration_minutes: duration } = form;
+  const { areas, sections, materials, duration_minutes: duration } = form;
   const checks: [string, boolean][] = [
     ["name", textOk(form.name, 1, NAME_MAX)],
-    [
-      "areas",
-      areas.length > 0 &&
-        new Set(areas).size === areas.length &&
-        areas.every((a) => (GAME_AREAS as readonly string[]).includes(a)),
-    ],
+    ["areas", choicesOk(areas, GAME_AREAS)],
+    ["sections", choicesOk(sections, SECTION_VALUES)],
     [
       "duration_minutes",
       Number.isInteger(duration) && duration >= DURATION_MIN && duration <= DURATION_MAX,
@@ -81,16 +93,18 @@ export function formatDuration(minutes: number): string {
 const normalize = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-/** Áreas en OR (sin áreas no filtra), combinadas en AND con la búsqueda por nombre. */
-export function filterGames<T extends { name: string; areas: readonly string[] }>(
-  games: T[],
-  areas: readonly string[],
-  query: string,
-): T[] {
+const matches = (selected: readonly string[], values: readonly string[]) =>
+  selected.length === 0 || values.some((v) => selected.includes(v));
+
+/** Áreas y secciones en OR dentro de cada grupo (vacío no filtra); grupos y búsqueda en AND. */
+export function filterGames<
+  T extends { name: string; areas: readonly string[]; sections: readonly string[] },
+>(games: T[], areas: readonly string[], sections: readonly string[], query: string): T[] {
   const needle = normalize(query.trim());
   return games.filter(
     (game) =>
-      (areas.length === 0 || game.areas.some((a) => areas.includes(a))) &&
+      matches(areas, game.areas) &&
+      matches(sections, game.sections) &&
       normalize(game.name).includes(needle),
   );
 }
