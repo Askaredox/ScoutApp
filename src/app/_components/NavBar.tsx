@@ -345,7 +345,7 @@ const NavBar: React.FC<NavBarProps> = ({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth="2"
-                    d="M6 12h4m-2-2v4m7-1h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.9 9A2 2 0 0 0 3.79 20H4a2 2 0 0 0 1.6-.8L7 17.33a1 1 0 0 1 .8-.4h8.4a1 1 0 0 1 .8.4l1.4 1.87a2 2 0 0 0 1.6.8h.21a2 2 0 0 0 1.99-2.2l-.9-9A4 4 0 0 0 17.32 5Z"
+                    d="M12 3 7 10h3l-4 6h12l-4-6h3l-5-7Zm0 13v5"
                   />
                 </svg>
 

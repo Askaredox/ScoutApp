@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import React, { useState } from "react";
 
-import { formatDuration } from "@/lib/games";
+import { formatDuration, isGameSlug, sectionLabel } from "@/lib/games";
 import { GameSummary } from "@/lib/interfaces";
 
 type GameCardProps = {
@@ -14,11 +14,8 @@ const GameCard: React.FC<GameCardProps> = ({ game }) => {
     // La miniatura puede no existir aún (o nunca, si la subida falló).
     const [imageFailed, setImageFailed] = useState(false);
 
-    return (
-        <Link
-            href={`/juegos/${game.id}`}
-            className="flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow hover:shadow-lg transition focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
+    const content = (
+        <>
             <div className="relative aspect-video bg-gray-100 dark:bg-gray-700">
                 {game.thumbnail_url && !imageFailed ? (
                     <Image
@@ -47,9 +44,29 @@ const GameCard: React.FC<GameCardProps> = ({ game }) => {
                         </li>
                     ))}
                 </ul>
+                <ul className="flex flex-wrap gap-1">
+                    {game.sections.map((section) => (
+                        <li key={section} className="rounded-full bg-green-100 dark:bg-green-900 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">
+                            {sectionLabel(section)}
+                        </li>
+                    ))}
+                </ul>
                 <p className="text-xs text-gray-500 dark:text-gray-400">{formatDuration(game.duration_minutes)}</p>
             </div>
+        </>
+    );
+    const className = "flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow";
+
+    // El slug viene de la API: si no tiene el formato esperado no se convierte en URL.
+    return isGameSlug(game.slug) ? (
+        <Link
+            href={`/juegos/${game.slug}`}
+            className={`${className} hover:shadow-lg transition focus:outline-none focus:ring-2 focus:ring-blue-500`}
+        >
+            {content}
         </Link>
+    ) : (
+        <div className={className}>{content}</div>
     );
 };
 

@@ -12,7 +12,17 @@ import {
     fileExtension,
     validateGameForm,
 } from "@/lib/games";
-import { ApiError, GAME_AREAS, Game, GameArea, GameInput, GameSaveResponse, GameUpload } from "@/lib/interfaces";
+import {
+    ApiError,
+    GAME_AREAS,
+    GAME_SECTIONS,
+    Game,
+    GameArea,
+    GameInput,
+    GameSaveResponse,
+    GameSection,
+    GameUpload,
+} from "@/lib/interfaces";
 import { isForbiddenError, request } from "@/lib/request-utils";
 import { FORBIDDEN_MESSAGE, upload_presigned_post } from "@/lib/utils";
 
@@ -26,6 +36,7 @@ type GameFormModalProps = {
 const FIELD_LABELS: Record<string, string> = {
     name: "Nombre",
     areas: "Áreas de crecimiento",
+    sections: "Secciones",
     duration_minutes: "Duración (minutos)",
     objective: "Objetivo",
     materials: "Materiales",
@@ -46,7 +57,9 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
     const mode = game ? "edit" : "create";
     const router = useRouter();
     const [name, setName] = useState(game?.name ?? "");
+    const [nameTaken, setNameTaken] = useState(false);
     const [areas, setAreas] = useState<GameArea[]>(game?.areas ?? []);
+    const [sections, setSections] = useState<GameSection[]>(game?.sections ?? []);
     const [duration, setDuration] = useState(game ? String(game.duration_minutes) : "");
     const [objective, setObjective] = useState(game?.objective ?? "");
     const [materials, setMaterials] = useState(game?.materials.join("\n") ?? "");
@@ -58,6 +71,10 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
 
     function toggleArea(area: GameArea) {
         setAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
+    }
+
+    function toggleSection(section: GameSection) {
+        setSections(sections.includes(section) ? sections.filter((s) => s !== section) : [...sections, section]);
     }
 
     function saveError(err: unknown): string {
@@ -78,6 +95,7 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
         const form: GameForm = {
             name,
             areas,
+            sections,
             duration_minutes: Number(duration),
             objective,
             materials: materials.split("\n").map((m) => m.trim()).filter(Boolean),
@@ -95,6 +113,7 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
         const body: GameInput = {
             name: form.name,
             areas,
+            sections,
             duration_minutes: form.duration_minutes,
             objective,
             materials: form.materials,
@@ -110,6 +129,10 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
         try {
             response = await request(game ? "PUT" : "POST", "/game", "application/json", body);
         } catch (err) {
+            if (isAxiosError<ApiError>(err) && err.response?.status === 409 && err.response.data?.error === "slug_taken") {
+                setNameTaken(true);
+                throw err;
+            }
             toast.error(saveError(err));
             if (isAxiosError(err) && err.response?.status === 404) router.push("/juegos");
             throw err;
@@ -137,7 +160,23 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
             <div className="max-h-[60vh] overflow-y-auto space-y-4 pr-2">
                 <div>
                     <label htmlFor="game-name" className={LABEL_CLASS}>Nombre</label>
-                    <input id="game-name" type="text" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLASS} />
+                    <input
+                        id="game-name"
+                        type="text"
+                        value={name}
+                        onChange={(e) => {
+                            setName(e.target.value);
+                            setNameTaken(false);
+                        }}
+                        aria-invalid={nameTaken || undefined}
+                        aria-describedby={nameTaken ? "game-name-error" : undefined}
+                        className={INPUT_CLASS}
+                    />
+                    {nameTaken && (
+                        <p id="game-name-error" role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+                            Ya existe un juego con un nombre equivalente
+                        </p>
+                    )}
                 </div>
 
                 <fieldset>
@@ -147,6 +186,18 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
                             <label key={area} className="flex items-center gap-1 text-sm text-gray-700 dark:text-gray-300">
                                 <input type="checkbox" checked={areas.includes(area)} onChange={() => toggleArea(area)} />
                                 {area}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend className={LABEL_CLASS}>Secciones</legend>
+                    <div className="mt-1 flex flex-wrap gap-3">
+                        {GAME_SECTIONS.map(({ value, label }) => (
+                            <label key={value} className="flex items-center gap-1 text-sm text-gray-700 dark:text-gray-300">
+                                <input type="checkbox" checked={sections.includes(value)} onChange={() => toggleSection(value)} />
+                                {label}
                             </label>
                         ))}
                     </div>

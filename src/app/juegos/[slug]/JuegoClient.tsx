@@ -5,7 +5,7 @@ import Header from "@/app/_components/Header";
 import Loader from "@/app/_components/Loader";
 import NavBar from "@/app/_components/NavBar";
 
-import { formatDuration } from "@/lib/games";
+import { formatDuration, isGameSlug, sectionLabel } from "@/lib/games";
 import { Game, User } from "@/lib/interfaces";
 import { isForbiddenError, request } from "@/lib/request-utils";
 import { FORBIDDEN_MESSAGE } from "@/lib/utils";
@@ -16,40 +16,44 @@ import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
 
-const GAME_ID = /^[0-9a-f]{32}$/;
-
 const isNotFound = (err: unknown) => isAxiosError(err) && err.response?.status === 404;
 
 type JuegoClientProps = {
-  id: string;
+  slug: string;
 };
 
-export default function JuegoClient({ id }: JuegoClientProps) {
+export default function JuegoClient({ slug }: JuegoClientProps) {
   const router = useRouter();
-  // Un id con otro formato no puede existir: no se llega a pedir.
-  const validId = GAME_ID.test(id);
+  // Un slug con otro formato no puede existir: no se llega a pedir.
+  const validSlug = isGameSlug(slug);
   const [user, setUser] = useState<User | null>(null);
   const [game, setGame] = useState<Game | null>(null);
-  const [notFound, setNotFound] = useState(!validId);
+  const [notFound, setNotFound] = useState(!validSlug);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   async function loadGame() {
-    if (!validId) return;
+    if (!validSlug) return;
     try {
-      setGame(await request("GET", `/game?id_game=${id}`));
+      setGame(await request("GET", `/game?slug=${slug}`));
       setImageFailed(false);
     } catch (err) {
       if (isNotFound(err)) setNotFound(true);
-      else toast.error("No se pudo cargar el juego.");
+      else {
+        toast.error("No se pudo cargar el juego.");
+        setLoadFailed(true);
+      }
     }
   }
 
   async function deleteGame(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!game) return;
     try {
-      await request("DELETE", `/game?id_game=${id}`);
+      // undefined: el refresh falló y request() ya redirige a /logout.
+      if (!(await request("DELETE", `/game?id_game=${encodeURIComponent(game.id)}`))) return;
     } catch (err) {
       if (isForbiddenError(err)) toast.error(FORBIDDEN_MESSAGE);
       else if (isNotFound(err)) {
@@ -64,8 +68,15 @@ export default function JuegoClient({ id }: JuegoClientProps) {
 
   const isAdmin = user?.groups === "Admin";
   const backLink = (
-    <Link href="/juegos" className="text-blue-600 dark:text-blue-400 hover:underline">
-      Volver al catálogo
+    <Link
+      href="/juegos"
+      aria-label="Volver al catálogo"
+      title="Volver al catálogo"
+      className="inline-flex rounded-lg p-1 text-blue-600 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+    >
+      <svg className="h-6 w-6" aria-hidden="true" fill="none" viewBox="0 0 24 24">
+        <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 12H5m0 0 6-6m-6 6 6 6" />
+      </svg>
     </Link>
   );
 
@@ -84,6 +95,11 @@ export default function JuegoClient({ id }: JuegoClientProps) {
               <div className="space-y-4">
                 <Header title="Juego no encontrado" />
                 {backLink}
+              </div>
+            ) : loadFailed ? (
+              <div className="space-y-4">
+                {backLink}
+                <p className="text-gray-600 dark:text-gray-300">No se pudo cargar el juego.</p>
               </div>
             ) : !game ? (
               <Loader />
@@ -140,6 +156,13 @@ export default function JuegoClient({ id }: JuegoClientProps) {
                     {game.areas.map((area) => (
                       <li key={area} className="rounded-full bg-blue-100 dark:bg-blue-900 px-3 py-1 text-sm text-blue-800 dark:text-blue-200">
                         {area}
+                      </li>
+                    ))}
+                  </ul>
+                  <ul className="flex flex-wrap gap-2">
+                    {game.sections.map((section) => (
+                      <li key={section} className="rounded-full bg-green-100 dark:bg-green-900 px-3 py-1 text-sm text-green-800 dark:text-green-200">
+                        {sectionLabel(section)}
                       </li>
                     ))}
                   </ul>

@@ -8,7 +8,7 @@ import NavBar from "@/app/_components/NavBar";
 import SearchBar from "@/app/_components/SearchBar";
 
 import { filterGames } from "@/lib/games";
-import { GAME_AREAS, GameArea, GameSummary, User } from "@/lib/interfaces";
+import { GAME_AREAS, GAME_SECTIONS, GameArea, GameSection, GameSummary, User } from "@/lib/interfaces";
 import { request } from "@/lib/request-utils";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
@@ -17,6 +17,7 @@ export default function JuegosClient() {
   const [user, setUser] = useState<User | null>(null);
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [areas, setAreas] = useState<GameArea[]>([]);
+  const [sections, setSections] = useState<GameSection[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -34,7 +35,16 @@ export default function JuegosClient() {
     setAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
   }
 
-  const visible = games ? filterGames(games, areas, searchTerm) : [];
+  function toggleSection(section: GameSection) {
+    setSections(sections.includes(section) ? sections.filter((s) => s !== section) : [...sections, section]);
+  }
+
+  const visible = games ? filterGames(games, areas, sections, searchTerm) : [];
+  const chipClass = (active: boolean) =>
+    "rounded-full px-3 py-1 text-sm border transition " +
+    (active
+      ? "bg-blue-600 border-blue-600 text-white"
+      : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700");
 
   return (
     <main>
@@ -59,21 +69,30 @@ export default function JuegosClient() {
               {user?.groups === "Admin" && <AddButton text="Agregar juego" onClick={setCreating} />}
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-6" aria-label="Filtrar por área">
+            <div className="flex flex-wrap gap-2 mb-2" aria-label="Filtrar por área">
               {GAME_AREAS.map((area) => (
                 <button
                   key={area}
                   type="button"
                   aria-pressed={areas.includes(area)}
                   onClick={() => toggleArea(area)}
-                  className={
-                    "rounded-full px-3 py-1 text-sm border transition " +
-                    (areas.includes(area)
-                      ? "bg-blue-600 border-blue-600 text-white"
-                      : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700")
-                  }
+                  className={chipClass(areas.includes(area))}
                 >
                   {area}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2 mb-6" aria-label="Filtrar por sección">
+              {GAME_SECTIONS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={sections.includes(value)}
+                  onClick={() => toggleSection(value)}
+                  className={chipClass(sections.includes(value))}
+                >
+                  {label}
                 </button>
               ))}
             </div>
