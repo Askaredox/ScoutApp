@@ -1,4 +1,4 @@
-import { GAME_AREAS, GAME_SECTIONS } from "@/lib/interfaces";
+import { GAME_AREAS, GAME_SECTIONS, GameArea, GameSection } from "@/lib/interfaces";
 
 // Mismos límites que el backend (game_common.py).
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -14,6 +14,8 @@ const DURATION_MIN = 1;
 const DURATION_MAX = 600;
 export const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png"];
 export const VIDEO_EXTENSIONS = ["mp4"];
+const YOUTUBE_URL_MAX = 300;
+const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"];
 
 export type GameForm = {
   name: string;
@@ -26,6 +28,65 @@ export type GameForm = {
   notes: string;
   image: File | null;
   video: File | null;
+  // null: no se envía.
+  youtube_url: string | null;
+  // Se eligió un tipo de vídeo nuevo (MP4) sin conservar el actual: el archivo es obligatorio.
+  videoRequired: boolean;
+};
+
+export const isYoutubeId = (v: unknown): v is string =>
+  typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v);
+
+// Lo mismo que quita `str.strip()` en Python; `trim()` difiere en \x1c-\x1f, \x85 y \ufeff.
+const PY_STRIP =
+  /^[\t\n\v\f\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;
+
+/**
+ * Id del vídeo de un enlace https de YouTube en una de las formas admitidas, o null: la
+ * misma regla que `parse_youtube_id` del backend. Sin `new URL()`, que normaliza `\` a `/`,
+ * quita el puerto 443 y pasa el host por IDNA: aceptaría enlaces que el backend rechaza.
+ */
+export function parseYoutubeId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const url = value.replace(PY_STRIP, "");
+  if (url.length > YOUTUBE_URL_MAX || !/^[\x21-\x7e]+$/.test(url)) return null;
+  const parts = /^https:\/\/([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#.*)?$/i.exec(url);
+  if (!parts) return null;
+  const [, netloc, path, query = ""] = parts;
+  const host = netloc.toLowerCase();
+  if (!YOUTUBE_HOSTS.includes(host)) return null;
+  if (host === "youtu.be") return /^\/([A-Za-z0-9_-]{11})$/.exec(path)?.[1] ?? null;
+  const embedded = /^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})$/.exec(path);
+  if (embedded) return embedded[1];
+  if (path !== "/watch") return null;
+  // El "&" evita que URLSearchParams descarte un "?" inicial que `parse_qs` conserva en la clave.
+  const ids = new URLSearchParams("&" + query).getAll("v");
+  return ids.length === 1 && isYoutubeId(ids[0]) ? ids[0] : null;
+}
+
+export type BadgeColor = { bg: string; text: string };
+
+const WHITE = "#ffffff";
+// gray-900 de Tailwind.
+const DARK = "#101828";
+
+// Colores oficiales con el texto que da contraste AA (≥ 4.5). Afectividad (#EE3839) no llega
+// a 4.5 con ninguno de los dos: se oscurece lo mínimo (#DE3435) conservando el tono.
+export const SECTION_COLORS: Record<GameSection, BadgeColor> = {
+  Cubil: { bg: "#528fcc", text: DARK },
+  Manada: { bg: "#ffc800", text: DARK },
+  Unidad: { bg: "#06692d", text: WHITE },
+  Caminantes: { bg: "#133370", text: WHITE },
+  Clan: { bg: "#c90202", text: WHITE },
+};
+
+export const AREA_COLORS: Record<GameArea, BadgeColor> = {
+  Corporalidad: { bg: "#3a447c", text: WHITE },
+  Creatividad: { bg: "#773c81", text: WHITE },
+  Carácter: { bg: "#f36c2e", text: DARK },
+  Afectividad: { bg: "#de3435", text: WHITE },
+  Sociabilidad: { bg: "#f79923", text: DARK },
+  Espiritualidad: { bg: "#45b749", text: DARK },
 };
 
 // Misma definición que `_visible` del backend: control, formato y separadores no cuentan.
@@ -78,7 +139,12 @@ export function validateGameForm(form: GameForm, mode: "create" | "edit"): strin
       "image",
       form.image ? fileOk(form.image, IMAGE_EXTENSIONS, IMAGE_MAX_BYTES) : mode === "edit",
     ],
-    ["video", !form.video || fileOk(form.video, VIDEO_EXTENSIONS, VIDEO_MAX_BYTES)],
+    ["video", form.video ? fileOk(form.video, VIDEO_EXTENSIONS, VIDEO_MAX_BYTES) : !form.videoRequired],
+    // Como en el backend, vídeo y enlace se excluyen.
+    [
+      "youtube_url",
+      form.youtube_url === null || (!form.video && parseYoutubeId(form.youtube_url) !== null),
+    ],
   ];
   return checks.find(([, ok]) => !ok)?.[0] ?? null;
 }

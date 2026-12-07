@@ -4,12 +4,18 @@ import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
 
+import Badge from "@/app/_components/Badge";
 import CreateModal from "@/app/_components/CreateModal";
+import DropZone from "@/app/_components/DropZone";
+import YouTubeEmbed from "@/app/_components/YouTubeEmbed";
 import {
+    AREA_COLORS,
     GameForm,
     IMAGE_EXTENSIONS,
+    SECTION_COLORS,
     VIDEO_EXTENSIONS,
     fileExtension,
+    parseYoutubeId,
     validateGameForm,
 } from "@/lib/games";
 import {
@@ -44,8 +50,17 @@ const FIELD_LABELS: Record<string, string> = {
     notes: "Notas",
     image: "Imagen",
     video: "Vídeo",
-    remove_video: "Quitar vídeo",
+    youtube_url: "Enlace de YouTube",
+    remove_video: "Vídeo",
 };
+
+type VideoMode = "none" | "mp4" | "youtube";
+
+const VIDEO_MODES: [VideoMode, string][] = [
+    ["none", "Sin vídeo"],
+    ["mp4", "Subir MP4"],
+    ["youtube", "Enlace de YouTube"],
+];
 
 const INPUT_CLASS =
     "mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white text-sm p-3 focus:outline-none focus:ring-2 focus:ring-primary-500";
@@ -67,7 +82,14 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
     const [notes, setNotes] = useState(game?.notes ?? "");
     const [image, setImage] = useState<File | null>(null);
     const [video, setVideo] = useState<File | null>(null);
-    const [removeVideo, setRemoveVideo] = useState(false);
+    // Tipo de vídeo que ya tiene el juego; el backend guarda como mucho uno.
+    const current: VideoMode = game?.video_url ? "mp4" : game?.youtube_id ? "youtube" : "none";
+    const [videoMode, setVideoMode] = useState<VideoMode>(current);
+    const [youtubeUrl, setYoutubeUrl] = useState("");
+    const youtubeText = youtubeUrl.trim();
+    // Se valida lo mismo que se envía.
+    const youtubeId = parseYoutubeId(youtubeText);
+    const youtubeInvalid = youtubeText !== "" && youtubeId === null;
 
     function toggleArea(area: GameArea) {
         setAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
@@ -102,7 +124,10 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
             development,
             notes,
             image,
-            video,
+            video: videoMode === "mp4" ? video : null,
+            // Vacío conserva el vídeo actual si ya era de YouTube; si no, es un error de campo.
+            youtube_url: videoMode === "youtube" && (youtubeText || current !== "youtube") ? youtubeText : null,
+            videoRequired: videoMode === "mp4" && current !== "mp4",
         };
         const field = validateGameForm(form, mode);
         if (field) {
@@ -120,9 +145,10 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
             development,
             notes,
             ...(image && { image: { extension: fileExtension(image.name) } }),
-            ...(video && { video: { extension: fileExtension(video.name) } }),
+            ...(form.video && { video: { extension: fileExtension(form.video.name) } }),
+            ...(form.youtube_url !== null && { youtube_url: form.youtube_url }),
             ...(game && { id_game: game.id }),
-            ...(game?.video_url && removeVideo && !video && { remove_video: true }),
+            ...(videoMode === "none" && current !== "none" && { remove_video: true }),
         };
 
         let response: GameSaveResponse | undefined;
@@ -141,7 +167,7 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
 
         const pending: [string, File | null, GameUpload | null][] = [
             ["la imagen", image, response.uploads.image],
-            ["el vídeo", video, response.uploads.video],
+            ["el vídeo", form.video, response.uploads.video],
         ];
         const results = await Promise.allSettled(
             pending.map(([, file, upload]) => (file && upload ? upload_presigned_post(file, upload) : null)),
@@ -185,7 +211,7 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
                         {GAME_AREAS.map((area) => (
                             <label key={area} className="flex items-center gap-1 text-sm text-gray-700 dark:text-gray-300">
                                 <input type="checkbox" checked={areas.includes(area)} onChange={() => toggleArea(area)} />
-                                {area}
+                                <Badge label={area} color={AREA_COLORS[area]} />
                             </label>
                         ))}
                     </div>
@@ -197,7 +223,7 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
                         {GAME_SECTIONS.map(({ value, label }) => (
                             <label key={value} className="flex items-center gap-1 text-sm text-gray-700 dark:text-gray-300">
                                 <input type="checkbox" checked={sections.includes(value)} onChange={() => toggleSection(value)} />
-                                {label}
+                                <Badge label={label} color={SECTION_COLORS[value]} />
                             </label>
                         ))}
                     </div>
@@ -228,25 +254,75 @@ const GameFormModal: React.FC<GameFormModalProps> = ({ game, onClose, onSaved })
                     <textarea id="game-notes" value={notes} onChange={(e) => setNotes(e.target.value)} className={INPUT_CLASS} />
                 </div>
 
-                <div>
-                    <label htmlFor="game-image" className={LABEL_CLASS}>
-                        {game ? "Imagen nueva (opcional; vacía conserva la actual)" : "Imagen (JPG o PNG, máx. 5 MB)"}
-                    </label>
-                    <input id="game-image" type="file" accept={accept(IMAGE_EXTENSIONS)} onChange={(e) => setImage(e.target.files?.[0] ?? null)} className={INPUT_CLASS} />
-                </div>
+                <DropZone
+                    id="game-image"
+                    title={game ? "Imagen nueva (opcional; vacía conserva la actual)" : "Imagen"}
+                    file={image}
+                    onFile={setImage}
+                    accept={accept(IMAGE_EXTENSIONS)}
+                    hint="JPG o PNG, máx. 5 MB"
+                    instructions="Haz clic para elegir la imagen o arrástrala aquí"
+                />
 
-                <div>
-                    <label htmlFor="game-video" className={LABEL_CLASS}>
-                        {game?.video_url ? "Vídeo nuevo (opcional; reemplaza el actual)" : "Vídeo (opcional, MP4, máx. 100 MB)"}
-                    </label>
-                    <input id="game-video" type="file" accept={accept(VIDEO_EXTENSIONS)} onChange={(e) => setVideo(e.target.files?.[0] ?? null)} className={INPUT_CLASS} />
-                    {game?.video_url && (
-                        <label className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                            <input type="checkbox" checked={removeVideo && !video} disabled={Boolean(video)} onChange={(e) => setRemoveVideo(e.target.checked)} />
-                            Quitar vídeo
-                        </label>
+                <fieldset className="space-y-3">
+                    <legend className={LABEL_CLASS}>Vídeo</legend>
+                    <div className="flex flex-wrap gap-4">
+                        {VIDEO_MODES.map(([value, label]) => (
+                            <label key={value} className="flex items-center gap-1 text-sm text-gray-700 dark:text-gray-300">
+                                <input type="radio" name="game-video-mode" value={value} checked={videoMode === value} onChange={() => setVideoMode(value)} />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+
+                    {videoMode === "mp4" && (
+                        <>
+                            <DropZone
+                                id="game-video"
+                                title={current === "mp4" ? "MP4 nuevo (opcional; vacío conserva el actual)" : "Archivo MP4"}
+                                file={video}
+                                onFile={setVideo}
+                                accept={accept(VIDEO_EXTENSIONS)}
+                                hint="MP4, máx. 100 MB"
+                                instructions="Haz clic para elegir el vídeo o arrástralo aquí"
+                            />
+                            {!video && game?.video_url && (
+                                <video controls preload="metadata" src={game.video_url} className="w-full rounded-2xl bg-black" />
+                            )}
+                        </>
                     )}
-                </div>
+
+                    {videoMode === "youtube" && (
+                        <div className="space-y-3">
+                            <div>
+                                <label htmlFor="game-youtube" className={LABEL_CLASS}>
+                                    {current === "youtube" ? "URL de YouTube nueva (opcional; vacía conserva la actual)" : "URL de YouTube"}
+                                </label>
+                                <input
+                                    id="game-youtube"
+                                    type="text"
+                                    inputMode="url"
+                                    placeholder="https://youtu.be/…"
+                                    value={youtubeUrl}
+                                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                                    aria-invalid={youtubeInvalid || undefined}
+                                    aria-describedby={youtubeInvalid ? "game-youtube-error" : undefined}
+                                    className={INPUT_CLASS}
+                                />
+                                {youtubeInvalid && (
+                                    <p id="game-youtube-error" role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+                                        Enlace de YouTube no válido
+                                    </p>
+                                )}
+                            </div>
+                            {youtubeId ? (
+                                <YouTubeEmbed id={youtubeId} title="Vista previa del vídeo" />
+                            ) : (
+                                !youtubeText && current === "youtube" && <YouTubeEmbed id={game?.youtube_id} title="Vídeo actual" />
+                            )}
+                        </div>
+                    )}
+                </fieldset>
             </div>
         </CreateModal>
     );

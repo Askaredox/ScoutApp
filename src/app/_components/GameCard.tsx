@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import React, { useState } from "react";
 
-import { formatDuration, isGameSlug, sectionLabel } from "@/lib/games";
+import Badge from "@/app/_components/Badge";
+import { AREA_COLORS, SECTION_COLORS, formatDuration, isGameSlug, sectionLabel } from "@/lib/games";
 import { GameSummary } from "@/lib/interfaces";
 
 type GameCardProps = {
@@ -39,15 +40,15 @@ const GameCard: React.FC<GameCardProps> = ({ game }) => {
                 <p className="flex-1 text-sm text-gray-600 dark:text-gray-300">{game.excerpt}</p>
                 <ul className="flex flex-wrap gap-1">
                     {game.areas.map((area) => (
-                        <li key={area} className="rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs text-blue-800 dark:text-blue-200">
-                            {area}
+                        <li key={area}>
+                            <Badge label={area} color={AREA_COLORS[area]} />
                         </li>
                     ))}
                 </ul>
                 <ul className="flex flex-wrap gap-1">
                     {game.sections.map((section) => (
-                        <li key={section} className="rounded-full bg-green-100 dark:bg-green-900 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">
-                            {sectionLabel(section)}
+                        <li key={section}>
+                            <Badge label={sectionLabel(section)} color={SECTION_COLORS[section]} />
                         </li>
                     ))}
                 </ul>
