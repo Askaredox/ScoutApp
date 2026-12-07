@@ -149,7 +149,9 @@ export interface Game {
     notes: string | null;
     image_url: string;
     thumbnail_url: string | null;
+    // Como mucho uno de video_url / youtube_id.
     video_url: string | null;
+    youtube_id: string | null;
     created: number;
     updated: number;
 }
@@ -170,7 +172,8 @@ export interface GameSaveResponse {
     };
 }
 
-// Cuerpo de POST /game; PUT añade id_game y remove_video, e image es opcional.
+// Cuerpo de POST /game; PUT añade id_game y remove_video, e image es opcional. video,
+// youtube_url y remove_video se excluyen entre sí.
 // Alias y no interface: request() exige un Record<string, unknown>.
 export type GameInput = {
     id_game?: string;
@@ -184,5 +187,6 @@ export type GameInput = {
     notes?: string;
     image?: { extension: string };
     video?: { extension: string };
+    youtube_url?: string;
     remove_video?: boolean;
 };

@@ -271,50 +271,44 @@ export default function Eventos() {
     setFilteredEvents(filtered);
   };
 
-  function onFileDrag(event: React.DragEvent<HTMLInputElement>) {
-    event.preventDefault();
-  }
-
-  function onFileDrop(
-    event:
-      | React.DragEvent<HTMLDivElement>
-      | React.ChangeEvent<HTMLInputElement>,
-    type: string,
-    edit: boolean = false,
-  ) {
-    event.preventDefault();
-    const files =
-      "dataTransfer" in event ? event.dataTransfer.files : event.target.files;
-    if (files === null || files.length === 0) {
+  function onFileDrop(file: File | null, type: string, edit: boolean = false) {
+    if (file === null) {
+      if (type == "portrait") {
+        if (edit) setUpdateEventportrait(null);
+        else setEventportrait(null);
+      } else if (type == "information") {
+        if (edit) setUpdateEventinformation(null);
+        else setEventinformation(null);
+      }
       return;
     }
-    if (files[0].size > 25 * 1000 * 1000) {
+    if (file.size > 25 * 1000 * 1000) {
       alert("El archivo es demasiado grande");
       return;
     }
     if (type == "portrait") {
       if (
-        files[0].type != "image/jpeg" &&
-        files[0].type != "image/png" &&
-        files[0].type != "video/mp4"
+        file.type != "image/jpeg" &&
+        file.type != "image/png" &&
+        file.type != "video/mp4"
       ) {
-        console.log(files[0].type);
+        console.log(file.type);
         alert("El archivo debe ser un pdf, jpg, jpeg, png o mp4");
         return;
       }
       if (edit) {
-        setUpdateEventportrait(files[0]);
+        setUpdateEventportrait(file);
       } else {
-        setEventportrait(files[0]);
+        setEventportrait(file);
       }
     } else if (type == "information") {
-      if (files[0].type != "application/pdf") {
-        console.log(files[0].type);
+      if (file.type != "application/pdf") {
+        console.log(file.type);
         alert("El archivo debe ser un pdf");
         return;
       }
-      if (edit) setUpdateEventinformation(files[0]);
-      else setEventinformation(files[0]);
+      if (edit) setUpdateEventinformation(file);
+      else setEventinformation(file);
     }
   }
 
@@ -523,10 +517,10 @@ export default function Eventos() {
                 id="new-portrait"
                 title="Imagen de portada"
                 file={eventportrait}
-                onFileDrag={onFileDrag}
-                onFileDrop={(e) => onFileDrop(e, "portrait")}
+                onFile={(f) => onFileDrop(f, "portrait")}
                 instructions="Click para subir o arrastra el archivo"
-                accept=".jpg .jpeg .png .mp4 (MAX. 25MB)."
+                accept=".jpg,.jpeg,.png,.mp4"
+                hint="JPG, PNG o MP4 (máx. 25 MB)"
               />
             </div>
 
@@ -535,10 +529,10 @@ export default function Eventos() {
                 id="new-information"
                 title="Ficha técnica del evento"
                 file={eventinformation}
-                onFileDrag={onFileDrag}
-                onFileDrop={(e) => onFileDrop(e, "information")}
+                onFile={(f) => onFileDrop(f, "information")}
                 instructions="Click para subir o arrastra el archivo"
-                accept=".pdf (MAX. 25MB)."
+                accept=".pdf"
+                hint="PDF (máx. 25 MB)"
               />
             </div>
           </div>
@@ -652,10 +646,10 @@ export default function Eventos() {
                       id="portrait"
                       title="Imagen de portada"
                       file={updateEventportrait}
-                      onFileDrag={onFileDrag}
-                      onFileDrop={(e) => onFileDrop(e, "portrait", true)}
+                      onFile={(f) => onFileDrop(f, "portrait", true)}
                       instructions="Click para subir o arrastra el archivo"
-                      accept=".jpg .jpeg .png .mp4 (MAX. 25MB)."
+                      accept=".jpg,.jpeg,.png,.mp4"
+                      hint="JPG, PNG o MP4 (máx. 25 MB)"
                     />
                   </div>
 
@@ -665,10 +659,10 @@ export default function Eventos() {
                       id="information"
                       title="Ficha técnica del evento"
                       file={updateEventinformation}
-                      onFileDrag={onFileDrag}
-                      onFileDrop={(e) => onFileDrop(e, "information", true)}
+                      onFile={(f) => onFileDrop(f, "information", true)}
                       instructions="Click para subir o arrastra el archivo"
-                      accept=".pdf (MAX. 25MB)."
+                      accept=".pdf"
+                      hint="PDF (máx. 25 MB)"
                     />
                   </div>
                 </div>

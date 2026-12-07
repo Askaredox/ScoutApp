@@ -1,5 +1,7 @@
 "use client";
 import AddButton from "@/app/_components/AddButton";
+import Badge from "@/app/_components/Badge";
+import FilterDropdown from "@/app/_components/FilterDropdown";
 import GameCard from "@/app/_components/GameCard";
 import GameFormModal from "@/app/_components/GameFormModal";
 import Header from "@/app/_components/Header";
@@ -7,11 +9,17 @@ import Loader from "@/app/_components/Loader";
 import NavBar from "@/app/_components/NavBar";
 import SearchBar from "@/app/_components/SearchBar";
 
-import { filterGames } from "@/lib/games";
+import { AREA_COLORS, SECTION_COLORS, filterGames } from "@/lib/games";
 import { GAME_AREAS, GAME_SECTIONS, GameArea, GameSection, GameSummary, User } from "@/lib/interfaces";
 import { request } from "@/lib/request-utils";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
+
+const SECTION_OPTIONS = GAME_SECTIONS.map(({ value, label }) => ({ value, label, color: SECTION_COLORS[value] }));
+const AREA_OPTIONS = GAME_AREAS.map((area) => ({ value: area, label: area, color: AREA_COLORS[area] }));
+
+const toggle = <T,>(list: T[], value: T) =>
+  list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
 export default function JuegosClient() {
   const [user, setUser] = useState<User | null>(null);
@@ -31,20 +39,14 @@ export default function JuegosClient() {
     }
   }
 
-  function toggleArea(area: GameArea) {
-    setAreas(areas.includes(area) ? areas.filter((a) => a !== area) : [...areas, area]);
-  }
-
-  function toggleSection(section: GameSection) {
-    setSections(sections.includes(section) ? sections.filter((s) => s !== section) : [...sections, section]);
-  }
+  const toggleArea = (area: GameArea) => setAreas(toggle(areas, area));
+  const toggleSection = (section: GameSection) => setSections(toggle(sections, section));
 
   const visible = games ? filterGames(games, areas, sections, searchTerm) : [];
-  const chipClass = (active: boolean) =>
-    "rounded-full px-3 py-1 text-sm border transition " +
-    (active
-      ? "bg-blue-600 border-blue-600 text-white"
-      : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700");
+  const active = [
+    ...SECTION_OPTIONS.filter((o) => sections.includes(o.value)).map((o) => ({ ...o, remove: () => toggleSection(o.value) })),
+    ...AREA_OPTIONS.filter((o) => areas.includes(o.value)).map((o) => ({ ...o, remove: () => toggleArea(o.value) })),
+  ];
 
   return (
     <main>
@@ -69,33 +71,46 @@ export default function JuegosClient() {
               {user?.groups === "Admin" && <AddButton text="Agregar juego" onClick={setCreating} />}
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-2" aria-label="Filtrar por área">
-              {GAME_AREAS.map((area) => (
-                <button
-                  key={area}
-                  type="button"
-                  aria-pressed={areas.includes(area)}
-                  onClick={() => toggleArea(area)}
-                  className={chipClass(areas.includes(area))}
-                >
-                  {area}
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-2 mb-2">
+              <FilterDropdown label="Sección" options={SECTION_OPTIONS} selected={sections} onToggle={toggleSection} />
+              <FilterDropdown label="Áreas de crecimiento" options={AREA_OPTIONS} selected={areas} onToggle={toggleArea} />
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-6" aria-label="Filtrar por sección">
-              {GAME_SECTIONS.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={sections.includes(value)}
-                  onClick={() => toggleSection(value)}
-                  className={chipClass(sections.includes(value))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {active.length > 0 && (
+              <ul className="flex flex-wrap items-center gap-2 mb-2" aria-label="Filtros activos">
+                {active.map((filter) => (
+                  <li key={filter.value} className="flex items-center gap-1">
+                    <Badge label={filter.label} color={filter.color} className="px-3 py-1 text-sm" />
+                    <button
+                      type="button"
+                      onClick={filter.remove}
+                      aria-label={`Quitar filtro ${filter.label}`}
+                      className="rounded-full px-2 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAreas([]);
+                      setSections([]);
+                    }}
+                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
+                  >
+                    Limpiar filtros
+                  </button>
+                </li>
+              </ul>
+            )}
+
+            {games !== null && (
+              <p role="status" className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+                {visible.length === 1 ? "1 juego" : `${visible.length} juegos`}
+              </p>
+            )}
 
             {games === null ? (
               <Loader />

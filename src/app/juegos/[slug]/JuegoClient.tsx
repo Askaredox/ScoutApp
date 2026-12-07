@@ -1,11 +1,13 @@
 "use client";
 import CreateModal from "@/app/_components/CreateModal";
+import Badge from "@/app/_components/Badge";
 import GameFormModal from "@/app/_components/GameFormModal";
 import Header from "@/app/_components/Header";
 import Loader from "@/app/_components/Loader";
 import NavBar from "@/app/_components/NavBar";
+import YouTubeEmbed from "@/app/_components/YouTubeEmbed";
 
-import { formatDuration, isGameSlug, sectionLabel } from "@/lib/games";
+import { AREA_COLORS, SECTION_COLORS, formatDuration, isGameSlug, sectionLabel } from "@/lib/games";
 import { Game, User } from "@/lib/interfaces";
 import { isForbiddenError, request } from "@/lib/request-utils";
 import { FORBIDDEN_MESSAGE } from "@/lib/utils";
@@ -147,22 +149,24 @@ export default function JuegoClient({ slug }: JuegoClientProps) {
                   )}
                 </div>
 
-                {game.video_url && (
+                {game.video_url ? (
                   <video controls preload="metadata" src={game.video_url} className="w-full rounded-2xl bg-black" />
+                ) : (
+                  <YouTubeEmbed id={game.youtube_id} title={`Vídeo: ${game.name}`} />
                 )}
 
                 <div className="rounded-2xl bg-white dark:bg-gray-800 p-6 shadow space-y-4 text-gray-700 dark:text-gray-300">
                   <ul className="flex flex-wrap gap-2">
                     {game.areas.map((area) => (
-                      <li key={area} className="rounded-full bg-blue-100 dark:bg-blue-900 px-3 py-1 text-sm text-blue-800 dark:text-blue-200">
-                        {area}
+                      <li key={area}>
+                        <Badge label={area} color={AREA_COLORS[area]} className="px-3 py-1 text-sm" />
                       </li>
                     ))}
                   </ul>
                   <ul className="flex flex-wrap gap-2">
                     {game.sections.map((section) => (
-                      <li key={section} className="rounded-full bg-green-100 dark:bg-green-900 px-3 py-1 text-sm text-green-800 dark:text-green-200">
-                        {sectionLabel(section)}
+                      <li key={section}>
+                        <Badge label={sectionLabel(section)} color={SECTION_COLORS[section]} className="px-3 py-1 text-sm" />
                       </li>
                     ))}
                   </ul>
